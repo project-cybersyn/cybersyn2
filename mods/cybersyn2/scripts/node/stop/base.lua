@@ -379,6 +379,18 @@ end
 -- SHARED INVENTORY
 --------------------------------------------------------------------------------
 
+---Get the valid stop represented by a combinator, but only while the
+---combinator is in station mode. Shared inventory edges outlive station mode,
+---so this decides whether an edge is currently in effect.
+---@param comb_id Id?
+---@return Cybersyn.TrainStop?
+local function get_station_stop(comb_id)
+	local comb = comb_id and cs2.get_combinator(comb_id, true)
+	if not comb or comb.mode ~= "station" then return nil end
+	local stop = comb:get_node("stop") --[[@as Cybersyn.TrainStop?]]
+	if stop and stop:is_valid() then return stop end
+end
+
 ---Get information about this stop's inventory sharing from the Thing graph.
 ---@return boolean is_sharing `true` if this stop is sharing inventory, `false` otherwise.
 ---@return Id|nil master_comb_id The shared inventory master combinator id, or `nil` if none.
@@ -405,27 +417,17 @@ function TrainStop:is_sharing_inventory()
 	return (self.shared_inventory_master ~= nil) or self.is_master
 end
 
----@return Cybersyn.TrainStop[] slaves All slave stops currently linked to this stop's shared inventory.
+---@return Cybersyn.TrainStop[] slaves All valid slave stops whose shared inventory edge from this stop is in effect.
 function TrainStop:get_slaves()
 	local station_comb = self:get_combinator_with_mode("station")
 	if not station_comb then return EMPTY end
 	local slaves = graph.get_edges("cybersyn2-shared-inventory", station_comb.id)
 
 	if (not slaves) or (not next(slaves)) then return EMPTY end
-	local id = self.id
-	return tlib.t_map_a(slaves, function(_, slave_comb_id)
-		local slave_comb = cs2.get_combinator(slave_comb_id)
-		if slave_comb then
-			local slave_stop = slave_comb:get_node() --[[@as Cybersyn.TrainStop?]]
-			if
-				slave_stop
-				and slave_stop.shared_inventory_master == id
-				and slave_stop:is_valid()
-			then
-				return slave_stop
-			end
-		end
-	end)
+	return tlib.t_map_a(
+		slaves,
+		function(_, slave_comb_id) return get_station_stop(slave_comb_id) end
+	)
 end
 
 ---Share this stop's inventory to a slave.
@@ -573,38 +575,49 @@ local function unlink(slave)
 end
 
 ---@param stop Cybersyn.TrainStop
-local function unlink_all(stop)
-	-- If this stop is a master, unlink all slaves. Use the cached links rather
-	-- than the graph, which is unreachable once the station combinator is gone.
-	if stop.is_master then
-		local id = stop.id
-		for _, node in pairs(storage.nodes) do
-			if node.type == "stop" then
-				---@cast node Cybersyn.TrainStop
-				if node.shared_inventory_master == id then unlink(node) end
+local function relink_all(stop)
+	if not stop:is_valid() then return end
+	local station_comb = stop:get_combinator_with_mode("station")
+	if not station_comb then return end
+	local slaves, masters =
+		graph.get_edges("cybersyn2-shared-inventory", station_comb.id)
+	if masters and next(masters) then
+		for master_comb_id in pairs(masters) do
+			local master_stop = get_station_stop(master_comb_id)
+			if master_stop then
+				link(master_stop, stop)
+				return
 			end
 		end
-		stop.is_master = nil
-	end
-	-- If this stop is a slave, unlink from master.
-	if stop.shared_inventory_master then unlink(stop) end
-end
-
----@param stop Cybersyn.TrainStop
-local function relink_all(stop)
-	local is_sharing, master_comb_id, slaves = stop:get_sharing_info()
-	if not is_sharing then return end
-	if master_comb_id then
-		local master_comb = cs2.get_combinator(master_comb_id, true)
-		local master_stop = master_comb and master_comb:get_node() --[[@as Cybersyn.TrainStop?]]
-		if master_stop and master_stop:is_valid() then link(master_stop, stop) end
 	elseif slaves then
 		for slave_comb_id in pairs(slaves) do
-			local slave_comb = cs2.get_combinator(slave_comb_id, true)
-			local slave_stop = slave_comb and slave_comb:get_node() --[[@as Cybersyn.TrainStop?]]
-			if slave_stop and slave_stop:is_valid() then link(stop, slave_stop) end
+			local slave_stop = get_station_stop(slave_comb_id)
+			if slave_stop then link(stop, slave_stop) end
 		end
 	end
+end
+
+---Unlink everything a station combinator's shared inventory edges link to.
+---The edges are read from the graph via the combinator itself, as they remain
+---in place after the combinator leaves station mode or the stop.
+---@param stop Cybersyn.TrainStop
+---@param station_comb Cybersyn.Combinator
+local function unlink_all(stop, station_comb)
+	local slaves = graph.get_edges("cybersyn2-shared-inventory", station_comb.id)
+	if slaves then
+		for slave_comb_id in pairs(slaves) do
+			local slave_comb = cs2.get_combinator(slave_comb_id, true)
+			local slave_stop = slave_comb and slave_comb:get_node("stop") --[[@as Cybersyn.TrainStop?]]
+			if slave_stop then
+				unlink(slave_stop)
+				-- Restore any other link the graph still puts into effect.
+				relink_all(slave_stop)
+			end
+		end
+	end
+	if not next(stop:get_slaves()) then stop.is_master = nil end
+	-- If this stop is a slave, unlink from master.
+	unlink(stop)
 end
 
 -- Rebuild links when graph edges change.
@@ -613,16 +626,9 @@ events.bind(
 	---@param ev things.EventData.on_edge_changed
 	function(ev)
 		if ev.change == "create" then
-			local slave_comb = cs2.get_combinator(ev.to.id, true)
-			local slave_stop = slave_comb and slave_comb:get_node() --[[@as Cybersyn.TrainStop?]]
-			if slave_stop and slave_stop:is_valid() then
-				local master_comb = cs2.get_combinator(ev.from.id, true)
-				local master_stop = master_comb and master_comb:get_node() --[[@as Cybersyn.TrainStop?]]
-				if master_stop and master_stop:is_valid() then
-					-- Create link
-					link(master_stop, slave_stop)
-				end
-			end
+			local slave_stop = get_station_stop(ev.to.id)
+			local master_stop = get_station_stop(ev.from.id)
+			if slave_stop and master_stop then link(master_stop, slave_stop) end
 		elseif ev.change == "delete" then
 			local slave_comb = cs2.get_combinator(ev.to.id, true)
 			local slave_stop = slave_comb and slave_comb:get_node() --[[@as Cybersyn.TrainStop?]]
@@ -638,13 +644,12 @@ events.bind(
 	function(ev)
 		local slave_comb = cs2.get_combinator(ev.edge.to, true)
 		local slave_stop = slave_comb and slave_comb:get_node() --[[@as Cybersyn.TrainStop?]]
-		local master_comb = cs2.get_combinator(ev.edge.from, true)
-		local master_stop = master_comb and master_comb:get_node() --[[@as Cybersyn.TrainStop?]]
 		if not slave_stop then
 			-- Nothing to do here.
 			return
 		end
-		if master_stop and master_stop:is_valid() and slave_stop:is_valid() then
+		local master_stop = get_station_stop(ev.edge.from)
+		if master_stop and get_station_stop(ev.edge.to) then
 			link(master_stop, slave_stop)
 		else
 			unlink(slave_stop)
@@ -657,7 +662,8 @@ cs2.on_combinator_node_associated(function(combinator, new_node, old_node)
 	if combinator.mode ~= "station" then return end
 	if old_node and old_node.type == "stop" then
 		local stop = old_node --[[@as Cybersyn.TrainStop]]
-		unlink_all(stop)
+		unlink_all(stop, combinator)
+		relink_all(stop)
 	end
 	if new_node and new_node.type == "stop" then
 		local stop = new_node --[[@as Cybersyn.TrainStop]]
@@ -665,8 +671,8 @@ cs2.on_combinator_node_associated(function(combinator, new_node, old_node)
 	end
 end)
 
--- Rebuild links when a combinator enters or leaves station mode, since shared
--- inventory edges attach to the station combinator.
+-- Rebuild links when a combinator enters or leaves station mode. Its shared
+-- inventory edges remain in the graph, but are only in effect in station mode.
 events.bind(
 	"cs2.combinator_mode_changed",
 	---@param combinator Cybersyn.Combinator
@@ -674,7 +680,7 @@ events.bind(
 		if new_mode ~= "station" and prev_mode ~= "station" then return end
 		local stop = combinator:get_node("stop") --[[@as Cybersyn.TrainStop?]]
 		if not stop then return end
-		if prev_mode == "station" then unlink_all(stop) end
+		if prev_mode == "station" then unlink_all(stop, combinator) end
 		relink_all(stop)
 	end
 )

@@ -32,7 +32,9 @@ local function fixture()
 			end
 		end,
 		on_combinator_destroyed = noop,
-		on_combinator_node_associated = noop,
+		on_combinator_node_associated = function(handler)
+			listeners.combinator_node_associated = { handler }
+		end,
 		on_train_arrived = noop,
 		on_train_departed = noop,
 		raise_node_data_changed = noop,
@@ -703,6 +705,23 @@ function tests.slave_leaving_station_mode_unlinks_and_relinks()
 	change_mode(f, slave_comb, "station")
 	assert(slave.shared_inventory_master == master.id, "Slave was not relinked")
 	assert(master.is_master and has_order_for(master, slave.id))
+end
+
+function tests.master_station_leaving_stop_unlinks_slaves()
+	local f = fixture()
+	local master, slave = f.stop(false), f.stop(false)
+	local master_comb = f.combinator(master, "station", { iron = 1 }, {})
+	f.combinator(slave, "station", {}, {})
+	f.share(master, { slave })
+
+	-- The combinator leaves the node's set before the event is raised.
+	master.combinator_set[master_comb.id] = nil
+	master_comb.node_id = nil
+	f.raise("combinator_node_associated", master_comb, nil, master)
+	assert(slave.shared_inventory_master == nil, "Slave remained linked")
+	assert(not master.is_master, "Master flag remained set")
+	assert(slave.inventory_id == slave.created_inventory_id)
+	assert(not has_order_for(master, slave.id), "Master kept a slave order")
 end
 
 local count = 0
