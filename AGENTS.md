@@ -54,6 +54,11 @@ Run relevant checks for changed areas before finishing:
 - Do not modify either EmmyLua configuration file as part of validation.
 - Keep EmmyLua compatibility in mind (avoid patterns that break static analysis
   or completion).
+- Standalone mocked Lua tests for the main mod live in `tests/cybersyn2/`,
+  outside the mod so they are not packaged. Run each from the repository root
+  as `lua54 tests\cybersyn2\<name>.lua <absolute path to mods\cybersyn2>`.
+- Test mocks must not be indexed as types. The local `.emmyrc.json` should
+  list `"tests"` and `"mods/cybersyn2/lib/core/tests"` in `workspace.ignoreDir`.
 
 ### Docs/site changes
 
