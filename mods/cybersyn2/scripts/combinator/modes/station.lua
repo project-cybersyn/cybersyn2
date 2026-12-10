@@ -193,32 +193,6 @@ relm.define_element({
 							"pr"
 						),
 					}),
-					ultros.Labeled({
-						caption = {
-							"cybersyn2-combinator-mode-station.primary-input-wire",
-						},
-						top_margin = 6,
-					}, {
-						gui.Dropdown(
-							nil,
-							props.combinator,
-							"primary_wire",
-							wire_dropdown_items
-						),
-					}),
-					ultros.Labeled({
-						caption = { "cybersyn2-combinator-mode-station.topology" },
-						top_margin = 6,
-					}, {
-						gui.VirtualSignalPicker(
-							props.combinator,
-							"topology_signal",
-							{ "cybersyn2-combinator-mode-station.topology-tooltip" }
-						),
-					}),
-					gui.InnerHeading({
-						caption = { "cybersyn2-combinator-modes-labels.flags" },
-					}),
 					gui.Checkbox(
 						{ "cybersyn2-combinator-mode-station.provide-all" },
 						{ "cybersyn2-combinator-mode-station.provide-all-tooltip" },
@@ -374,9 +348,6 @@ relm.define_element({
 						allow_negative = false,
 					}),
 				}),
-				gui.InnerHeading({
-					caption = { "cybersyn2-combinator-modes-labels.flags" },
-				}),
 				gui.Checkbox(
 					{ "cybersyn2-combinator-mode-station.cargo-condition" },
 					{ "cybersyn2-combinator-mode-station.cargo-condition-tooltip" },
@@ -435,15 +406,51 @@ relm.define_element({
 						allow_negative = false,
 					}),
 				}),
-				gui.InnerHeading({
-					caption = { "cybersyn2-combinator-modes-labels.flags" },
-				}),
 				gui.Checkbox(
 					{ "cybersyn2-combinator-mode-station.single-item" },
 					{ "cybersyn2-combinator-mode-station.single-item-tooltip" },
 					props.combinator,
 					"produce_single_item"
 				),
+			}),
+			ultros.WellSection({
+				frame_style = "relm_subheader_frame_yellow",
+				caption = { "cybersyn2-gui.advanced-settings" },
+				decorate = function()
+					return ultros.SpriteButton({
+						style = "frame_action_button",
+						sprite = "utility/tip_icon",
+						tooltip = { "cybersyn2-gui.advanced-settings-tooltip" },
+					})
+				end,
+			}, {
+				ultros.Labeled({
+					caption = {
+						"cybersyn2-combinator-mode-station.primary-input-wire",
+					},
+					top_margin = 6,
+				}, {
+					gui.Dropdown(
+						{
+							tooltip = {
+								"cybersyn2-combinator-mode-station.primary-input-wire-tooltip",
+							},
+						},
+						props.combinator,
+						"primary_wire",
+						wire_dropdown_items
+					),
+				}),
+				ultros.Labeled({
+					caption = { "cybersyn2-combinator-mode-station.topology" },
+					top_margin = 6,
+				}, {
+					gui.VirtualSignalPicker(
+						props.combinator,
+						"topology_signal",
+						{ "cybersyn2-combinator-mode-station.topology-tooltip" }
+					),
+				}),
 			}),
 			ultros.WellSection({
 				caption = { "cybersyn2-combinator-mode-station.shared-inventory" },

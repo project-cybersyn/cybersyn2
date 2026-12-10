@@ -2,6 +2,8 @@
 Version: 0.6.2
 Date: ????
   Changes:
+    - Added an advanced settings section to the bottom of station combinator GUI. Settings in this section do not need to be modified for most use cases.
+    - Moved some station settings to the advanced settings section.
   Bugfixes:
     - Fixed an issue where allow list was not recomputed properly when changing a combinator away from allow list mode.
     - Fixed station topology not updating correctly when a station combinator's mode is changed.
