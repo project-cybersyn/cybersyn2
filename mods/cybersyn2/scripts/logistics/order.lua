@@ -147,7 +147,9 @@ function Order:read(workload, force)
 	add_workload(workload, 1)
 
 	-- Elide order reading for clean stops, unless this order has never been read.
-	if not force and not self.unread and not stop:is_dirty() then return false end
+	if (not force) and not self.unread and (not stop:is_dirty()) then
+		return false
+	end
 
 	-- Early clear provides/reqs
 	self:clear_prov_req()

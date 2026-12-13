@@ -1,7 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.3
 Date: ????
-  Changes:
+  Bugfixes:
+    - Fixed an issue where newly built stations might not properly be marked for update in some situations.
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.2
 Date: 2026-12-10
