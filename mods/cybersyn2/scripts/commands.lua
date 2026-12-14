@@ -3,6 +3,26 @@
 --------------------------------------------------------------------------------
 
 local cs2 = _G.cs2
+local doctor = require("scripts.doctor")
+
+commands.add_command(
+	"cs2-doctor",
+	{ "cybersyn2-commands.doctor-command-help" },
+	function(data)
+		local parameter = (data.parameter or ""):match("^%s*(.-)%s*$")
+		if parameter ~= "" and parameter ~= "fix" then
+			game.print({ "cybersyn2-doctor.usage" })
+			return
+		end
+		for _, message in ipairs(doctor.run(parameter == "fix")) do
+			game.print(message, {
+				skip = defines.print_skip.never,
+				sound = defines.print_sound.never,
+			})
+			log(message)
+		end
+	end
+)
 
 commands.add_command(
 	"cs2-shutdown",

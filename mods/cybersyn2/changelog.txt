@@ -1,6 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.3
 Date: ????
+  Changes:
+    - Added `/cs2-doctor` command for automatically diagnosing potential internal state issues.
   Bugfixes:
     - Fixed an issue where newly built stations might not properly be marked for update in some situations.
 ---------------------------------------------------------------------------------------------------
