@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.3
-Date: ????
+Date: 2026-12-13
   Changes:
     - Added `/cs2-doctor` command for automatically diagnosing potential internal state issues.
   Bugfixes:
