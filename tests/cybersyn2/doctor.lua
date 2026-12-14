@@ -189,6 +189,64 @@ end
 
 local tests = {}
 
+function tests.migration_protects_cs2_mines_and_attached_legacy_mines_only()
+	local f = fixture()
+	local legacy = f.children._trigger.entity
+	legacy.name = "things-land-mine-invisible"
+	legacy.destructible = true
+	local orphan = {
+		name = "cybersyn2-circuit-trigger",
+		type = "land-mine",
+		destructible = true,
+	}
+	local player_mine = {
+		name = "land-mine",
+		type = "land-mine",
+		destructible = true,
+	}
+	local other_legacy = {
+		name = "things-land-mine-invisible",
+		type = "land-mine",
+		destructible = true,
+	}
+	local ghost = {
+		name = "entity-ghost",
+		type = "entity-ghost",
+		ghost_name = "cybersyn2-circuit-trigger",
+		destructible = true,
+	}
+	f.env.game.surfaces = {
+		{
+			find_entities_filtered = function(filter)
+				local result = {}
+				for _, entity in ipairs({ orphan, player_mine, other_legacy, ghost }) do
+					if entity.name == filter.name and entity.type == filter.type then
+						result[#result + 1] = entity
+					end
+				end
+				return result
+			end,
+		},
+	}
+	local migration = assert(
+		loadfile(
+			mod_root .. "\\migrations\\0014-beta-indestructible-detector-mines.lua",
+			"t",
+			f.env
+		)
+	)
+	migration()
+	assert(not orphan.destructible and not legacy.destructible)
+	assert(player_mine.destructible and other_legacy.destructible)
+	assert(ghost.destructible)
+	legacy.destructible = true
+	legacy.valid = false
+	migration()
+	assert(legacy.destructible)
+	f.children._trigger = nil
+	migration()
+end
+
 function tests.combinator_diagnostics_collect_issues_and_skips_in_one_report()
 	local f = fixture()
 	f.red.copper = 13000
