@@ -43,6 +43,10 @@ touches the stop, or a a rail associated with the stop.
 
 Clicking on a Cybersyn combinator will open a menu GUI allowing control of its settings.
 
+New combinators use red as their primary wire by default. Change **Default
+primary wire color** in the map mod settings to use green for newly built
+combinators.
+
 ### Controlling
 
 Cybernetic combinators send and receive certain inputs and outputs via the circuit network. The mode

@@ -20,6 +20,7 @@ storage = storage --[[@as Cybersyn.Storage]]
 ---@field public default_auto_threshold_fraction number Default depletion threshold for trains, expressed as a fraction (0.0 to 1.0).
 ---@field public default_train_fullness_fraction number Default train fullness threshold for deliveries, expressed as a fraction (0.0 to 1.0).
 ---@field public default_netmask int32 Default netmask.
+---@field public default_primary_wire "red"|"green" Default primary wire for new combinators.
 ---@field public shared_inventory_prefer_parallel boolean Whether to limit deliveries to shared inventory stations to one per cycle, to encourage parallelization across stations rather than queueing at a single station.
 ---@field public directional_routing boolean Whether to set a direction when making coordinate stops to force them to arrive in the same direction as the train stop.
 ---@field public auto_clear_tainted boolean Whether to automatically clear the taint from empty trains.
@@ -58,6 +59,8 @@ local function update_mod_settings()
 		/ 100.0
 	mod_settings.default_netmask =
 		settings.global["cybersyn2-setting-default-netmask"].value --[[@as int32]]
+	mod_settings.default_primary_wire =
+		settings.global["cybersyn2-setting-default-primary-wire"].value --[[@as "red"|"green"]]
 	mod_settings.shared_inventory_prefer_parallel =
 		settings.global["cybersyn2-setting-shared-inventory-prefer-parallel"].value --[[@as boolean]]
 	mod_settings.directional_routing =

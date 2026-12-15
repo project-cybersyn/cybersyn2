@@ -25,7 +25,11 @@ rendering = {
 		return obj
 	end,
 }
-defines = { events = { on_object_destroyed = 1 } }
+defines = {
+	events = { on_object_destroyed = 1 },
+	print_skip = { never = 1 },
+	print_sound = { always = 1 },
+}
 bit32 = {
 	extract = function(n, shift, width)
 		return math.floor(n / 2 ^ shift) % 2 ^ width
@@ -78,6 +82,9 @@ require("scripts.combinator.mode")
 require("scripts.node.base")
 require("scripts.combinator.modes.station")
 cs2.register_combinator_mode({ name = "inventory" })
+require("scripts.constants")
+cs2.remote_api = {}
+require("scripts.api.base")
 
 local next_id = 0
 local function node()
@@ -116,6 +123,73 @@ local function paste(comb, tags)
 end
 
 local tests = {}
+
+function tests.primary_wire_mod_setting_reloads_when_changed()
+	local definitions = {}
+	local callbacks = {}
+	local env = setmetatable({
+		cs2 = {},
+		data = {
+			extend = function(_, prototypes)
+				for _, prototype in ipairs(prototypes) do
+					definitions[prototype.name] = prototype
+				end
+			end,
+		},
+		defines = { events = { on_runtime_mod_setting_changed = 1 } },
+		settings = { global = {}, startup = {} },
+		storage = {},
+		require = function(name)
+			if name == "lib.core.event" then
+				return {
+					bind = function(name, callback) callbacks[name] = callback end,
+					raise = noop,
+				}
+			end
+			if name == "lib.core.strace" then return { set_log_level_name = noop } end
+			error("Unexpected require: " .. name)
+		end,
+	}, { __index = _G })
+	env._G = env
+	assert(loadfile(mod_root .. "\\settings.lua", "t", env))()
+	for name, definition in pairs(definitions) do
+		local values = definition.setting_type == "startup" and env.settings.startup
+			or env.settings.global
+		values[name] = { value = definition.default_value }
+	end
+	local name = "cybersyn2-setting-default-primary-wire"
+	local definition = definitions[name]
+	assert(definition.setting_type == "runtime-global")
+	assert(definition.default_value == "red")
+	assert(#definition.allowed_values == 2)
+	assert(definition.allowed_values[1] == "red")
+	assert(definition.allowed_values[2] == "green")
+	assert(loadfile(mod_root .. "\\scripts\\settings.lua", "t", env))()
+	assert(env.cs2.mod_settings.default_primary_wire == "red")
+	env.settings.global[name].value = "green"
+	callbacks[1]({ setting = name })
+	assert(env.cs2.mod_settings.default_primary_wire == "green")
+end
+
+function tests.new_combinators_snapshot_the_primary_wire_default()
+	cs2.mod_settings.default_primary_wire = "red"
+	local red_tags = cs2.remote_api.initial_tags_callback()
+	cs2.mod_settings.default_primary_wire = "green"
+	local green_tags = cs2.remote_api.initial_tags_callback()
+	assert(red_tags.primary_wire == "red" and green_tags.primary_wire == "green")
+	assert(red_tags.mode == "station" and green_tags.order_flags == 3)
+	assert(cs2.DEFAULT_COMBINATOR_SETTINGS.primary_wire == nil)
+	local n = node()
+	local existing = combinator(n, "station")
+	existing.tag_cache = {}
+	assert(existing:get_primary_wire() == "red")
+	local copied = combinator(n, "station")
+	copied.tag_cache =
+		cs2.remote_api.migrate_tags_callback({ primary_wire = "red" })
+	assert(copied:get_primary_wire() == "red")
+	cs2.mod_settings.default_primary_wire = "red"
+	assert(green_tags.primary_wire == "green")
+end
 
 function tests.leaving_station_mode_restores_default_topology()
 	local n = node()

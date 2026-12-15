@@ -1,4 +1,5 @@
 local strace = require("lib.core.strace")
+local tlib = require("lib.core.table")
 local cs2 = _G.cs2
 
 local mod_settings = cs2.mod_settings
@@ -11,7 +12,12 @@ function cs2.remote_api.migrate_tags_callback(tags) return tags end
 
 -- Things initial tags callback
 function cs2.remote_api.initial_tags_callback(entity)
-	return cs2.DEFAULT_COMBINATOR_SETTINGS
+	local tags = tlib.shallow_copy(cs2.DEFAULT_COMBINATOR_SETTINGS)
+	local default_primary_wire = mod_settings.default_primary_wire
+	if default_primary_wire ~= "red" then
+		tags.primary_wire = default_primary_wire
+	end
+	return tags
 end
 
 ---Invoked by a route plugin to hand control of a train back to Cybersyn 2

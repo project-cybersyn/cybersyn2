@@ -105,6 +105,14 @@ data:extend({
 		maximum_value = 2147483647,
 	},
 	{
+		type = "string-setting",
+		name = "cybersyn2-setting-default-primary-wire",
+		order = "bg",
+		setting_type = "runtime-global",
+		default_value = "red",
+		allowed_values = { "red", "green" },
+	},
+	{
 		type = "bool-setting",
 		name = "cybersyn2-setting-shared-inventory-prefer-parallel",
 		order = "bd",
