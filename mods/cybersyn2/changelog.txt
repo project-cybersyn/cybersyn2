@@ -1,7 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.4
 Date: ????
-  Changes:
   Bugfixes:
     - Fixed an issue where invisible circuit change detectors could potentially be destroyed by incidental damage.
 ---------------------------------------------------------------------------------------------------
