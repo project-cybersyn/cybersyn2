@@ -210,7 +210,28 @@ function tests.or_fluids_request_remaining_quantity_from_mask()
 			or (satisfaction.fluids.steam == 8000),
 		"Fluid OR should choose one alternative fluid"
 	)
+	local first_fluid = next(satisfaction.fluids)
+	assert(
+		first_fluid and not next(satisfaction.fluids, first_fluid),
+		"Fluid OR satisfaction must contain exactly one fluid"
+	)
 	assert(not satisfaction.fluids.oil, "Fluid outside the mask was provided")
+end
+
+function tests.or_fluids_do_not_combine_alternatives_to_meet_fullness()
+	local req = order({
+		requested_fluids = { water = 1, steam = 1 },
+		or_fluid_qty = 10000,
+		or_fluid_mask = { water = true, steam = true },
+		thresh_depletion_fraction = 0,
+		thresh_min_fluid = 6000,
+		max_fluid_capacity = 50000,
+	})
+	local needs = assert(req:compute_needs())
+	assert(
+		not provider({ water = 5000, steam = 5000 }):satisfy_needs(nil, needs),
+		"Fluid OR must not combine alternatives to reach train fullness"
+	)
 end
 
 function tests.read_turns_negative_all_fluids_into_or_mask()
