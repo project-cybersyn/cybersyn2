@@ -62,9 +62,13 @@ Manually-set per-item thresholds DO NOT work with "All Items" orders.
 
 If the `All Items` virtual signal is given with a **negative** value `-N` along with a number of `item` signals with **negative** values, it represents a request for **N stacks** of *any combination* of the given items.
 
-The item signals are treated as a mask, so their values do not matter as long as they are negative.
+If the `All Fluids` virtual signal is given with a **negative** value `-N` along with a number of `fluid` signals with **negative** values, it represents a request for a total of **M units** of *any combination* of the given fluids.
 
-Depletion thresholds apply to "OR" orders as a percentage of the number `N` of requested stacks.
+The fluid OR mode is mutually exclusive with the item OR mode.
+
+The signals are treated as a mask, so their values do not matter as long as they are negative.
+
+Depletion thresholds apply to "OR" orders as a percentage of the number `N` indicating the total quantity requested.
 
 Manually-set per-item thresholds DO NOT work with OR orders.
 

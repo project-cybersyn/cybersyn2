@@ -243,6 +243,8 @@ function Order:read(workload, force)
 	local quality_spread = nil
 	---@type int32?
 	local all_items_value
+	---@type int32?
+	local all_fluids_value
 	for signal_key, count in
 		pairs(inputs or EMPTY --[[@as SignalCounts]])
 	do
@@ -291,7 +293,7 @@ function Order:read(workload, force)
 			elseif signal_key == "cybersyn2-all-items" then
 				all_items_value = count
 			elseif signal_key == "cybersyn2-all-fluids" then
-				-- Ignore all fluids signal
+				all_fluids_value = count
 			elseif is_each or signal_key == network then
 				self.networks[signal_key] = count
 			end
@@ -337,6 +339,21 @@ function Order:read(workload, force)
 		self.request_stacks = nil
 	end
 
+	self.or_fluid_qty = nil
+	self.or_fluid_mask = nil
+	if
+		stop.is_consumer
+		and all_fluids_value
+		and all_fluids_value < 0
+		and next(requested_fluids)
+	then
+		self.or_fluid_qty = abs(all_fluids_value)
+		self.or_fluid_mask = {}
+		for signal_key in pairs(requested_fluids) do
+			self.or_fluid_mask[signal_key] = true
+		end
+	end
+
 	-- Manual item thresholds.
 	if next(self.thresh_explicit) then self.thresh_explicit = {} end
 	local thresh_explicit = self.thresh_explicit
@@ -362,7 +379,9 @@ function Order:read(workload, force)
 	end
 
 	-- Manual fluid thresholds
-	if stop.threshold_fluid_in or stop.thresholds_in then
+	if not self.or_fluid_qty
+		and (stop.threshold_fluid_in or stop.thresholds_in)
+	then
 		local generic_fluid_threshold = stop.threshold_fluid_in
 		local direct_thresholds = stop.thresholds_in or EMPTY
 		for signal_key in pairs(requested_fluids) do
@@ -572,6 +591,8 @@ end
 ---@field and_spread SignalCounts? Needs for "and" mode with quality spread.
 ---@field or_stacks uint? If set, the number of stacks requested for "or" mode.
 ---@field or_mask SignalSet? If set, the set of items requested for "or" mode. Should be considered spread over qualities if spread is set.
+---@field or_fluid_qty uint? Fluid quantity requested for "or" mode.
+---@field or_fluid_mask SignalSet? Fluids allowed to satisfy an "or" mode fluid request.
 ---@field all_stacks uint? If set, the number of stacks requested for "all" mode. `spread` applies if set.
 ---@field singleton_key SignalKey? The sole cargo needed by a non-exotic order.
 ---@field thresh SignalCounts? Per-item request thresholds.
@@ -616,32 +637,62 @@ function Order:compute_needs(workload)
 	local thresh_min_slots = self.thresh_min_slots or 0
 	local thresh_min_fluid = self.thresh_min_fluid or 0
 	local thresh_was_preset = (thresh_min_slots > 0) or (thresh_min_fluid > 0)
+	local requested_fluid_or_qty = self.or_fluid_qty
+	local requested_fluid_or_mask = self.or_fluid_mask
 	local game_tick = game.tick
 	add_workload(workload, 2)
 
 	-- Explicit needs
 	local items = {}
 	local fluids = {}
+	---@type uint?
+	local fluid_or_need_qty = nil
+	if requested_fluid_or_qty and requested_fluid_or_mask then
+		local has = 0
+		for key in pairs(requested_fluid_or_mask) do
+			has = has + (req_inv[key] or 0) + (req_inflow[key] or 0)
+		end
+		if workload then
+			add_workload(workload, table_size(requested_fluid_or_mask))
+		end
+		local deficit = requested_fluid_or_qty - has
+		local fluid_threshold = min(
+			ceil(requested_fluid_or_qty * depletion_fraction),
+			self.max_fluid_capacity or 0
+		)
+		if
+			deficit > 0
+			and deficit >= fluid_threshold
+			and deficit >= thresh_min_fluid
+		then
+			---@cast deficit uint
+			fluid_or_need_qty = deficit
+		end
+	end
 	-- Explicit fluids
 	local met_thresh = false
 	local min_thresh = nil
 	local total_fluid_deficit = 0
-	for key, qty in pairs(requested_fluids) do
-		local has = (req_inv[key] or 0) + (req_inflow[key] or 0)
-		local deficit = qty - has
-		if deficit > 0 then
-			local item_threshold = thresh[key] or 0
-			if deficit >= item_threshold then
-				fluids[key] = deficit
-				total_fluid_deficit = total_fluid_deficit + deficit
-				if (not min_thresh) or (item_threshold < min_thresh) then
-					min_thresh = item_threshold
+	if not requested_fluid_or_qty then
+		for key, qty in pairs(requested_fluids) do
+			local has = (req_inv[key] or 0) + (req_inflow[key] or 0)
+			local deficit = qty - has
+			if deficit > 0 then
+				local item_threshold = thresh[key] or 0
+				if deficit >= item_threshold then
+					fluids[key] = deficit
+					total_fluid_deficit = total_fluid_deficit + deficit
+					if (not min_thresh) or (item_threshold < min_thresh) then
+						min_thresh = item_threshold
+					end
 				end
+				if deficit >= item_threshold then met_thresh = true end
 			end
-			if deficit >= item_threshold then met_thresh = true end
+		end
+		if workload then
+			add_workload(workload, table_size(requested_fluids))
 		end
 	end
-	if workload then add_workload(workload, table_size(requested_fluids)) end
 	-- A deficit below the train fullness threshold can never be satisfied, and
 	-- would otherwise reserve provider stock indefinitely.
 	if
@@ -698,11 +749,15 @@ function Order:compute_needs(workload)
 				thresh_min_slots = min_thresh
 			end
 		end
-		if items or fluids then
+		if items or fluids or fluid_or_need_qty then
 			---@type Cybersyn.Internal.Needs
 			local res = {
 				items = items,
 				fluids = fluids,
+				or_fluid_qty = fluid_or_need_qty,
+				or_fluid_mask = fluid_or_need_qty
+						and requested_fluid_or_mask
+					or nil,
 				singleton_key = get_singleton_need_key(items, fluids),
 				thresh = thresh,
 				thresh_min_slots = thresh_min_slots,
@@ -775,6 +830,10 @@ function Order:compute_needs(workload)
 				thresh_min_fluid = thresh_min_fluid,
 				and_spread = and_spread,
 				spread = spread,
+				or_fluid_qty = fluid_or_need_qty,
+				or_fluid_mask = fluid_or_need_qty
+						and requested_fluid_or_mask
+					or nil,
 			}
 			return res
 		end
@@ -832,6 +891,10 @@ function Order:compute_needs(workload)
 				thresh_min_slots = max(stack_threshold, thresh_min_slots) --[[@as uint]],
 				thresh_min_fluid = thresh_min_fluid,
 				or_stacks = deficit_stacks,
+				or_fluid_qty = fluid_or_need_qty,
+				or_fluid_mask = fluid_or_need_qty
+						and requested_fluid_or_mask
+					or nil,
 				-- This is OK; don't waste cpu generating a new mask when we can
 				-- just use the input table as a mask.
 				---@diagnostic disable-next-line: assign-type-mismatch
@@ -879,20 +942,28 @@ function Order:compute_needs(workload)
 				thresh_min_slots = max(stack_threshold, thresh_min_slots) --[[@as uint]],
 				thresh_min_fluid = thresh_min_fluid,
 				all_stacks = deficit_stacks,
+				or_fluid_qty = fluid_or_need_qty,
+				or_fluid_mask = fluid_or_need_qty
+						and requested_fluid_or_mask
+					or nil,
 				spread = spread,
 			}
 			return res
 		end
 	end
 
-	-- Fallthrough: explicit fluids only here.
-	if fluids then
+	-- Fallthrough: explicit fluids or fluid OR needs only here.
+	if fluids or fluid_or_need_qty then
 		---@type Cybersyn.Internal.Needs
 		local res = {
 			fluids = fluids,
 			thresh = thresh,
 			thresh_min_slots = thresh_min_slots,
 			thresh_min_fluid = thresh_min_fluid,
+			or_fluid_qty = fluid_or_need_qty,
+			or_fluid_mask = fluid_or_need_qty
+					and requested_fluid_or_mask
+				or nil,
 		}
 		return res
 	else
@@ -997,6 +1068,42 @@ function Order:satisfy_needs(workload, needs)
 			total_fluid = 0
 		else
 			trace("Providing order", self.node_id, "fluids: fluid match", fluids)
+		end
+	end
+
+	-- Fluid OR
+	local or_fluid_qty = needs.or_fluid_qty
+	local or_fluid_mask = needs.or_fluid_mask
+	if or_fluid_qty and or_fluid_mask then
+		local best_key = nil
+		local best_qty = 0
+		local provides_size = 0
+		for key, qty in pairs(provides) do
+			provides_size = provides_size + 1
+			if or_fluid_mask[key] then
+				local outflow = prov_outflow[key] or 0
+				local available =
+					min((prov_inv[key] or 0) - outflow, qty - outflow)
+				if available > 0 then
+					available = min(available, or_fluid_qty)
+					if available > best_qty then
+						best_key = key
+						best_qty = available
+					end
+				end
+			end
+		end
+		if workload then add_workload(workload, provides_size) end
+		if best_key then
+			fluids = fluids or {}
+			fluids[best_key] = best_qty
+			total_fluid = total_fluid + best_qty
+		end
+		if total_fluid == 0 or total_fluid < thresh_min_fluid then
+			fluids = nil
+			total_fluid = 0
+		else
+			trace("Providing order", self.node_id, "fluids: fluid OR match", fluids)
 		end
 	end
 

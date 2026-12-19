@@ -2,7 +2,8 @@
 Version: 0.6.4
 Date: ????
   Changes:
-    - Added a setting for the default primary wire color for newly built combinators.
+    - OR orders now work with fluids. See the updated documentation for details.
+    - Added a mod setting for the default primary wire color for newly built combinators.
   Bugfixes:
     - Fixed an issue where invisible circuit change detectors could potentially be destroyed by incidental damage.
 ---------------------------------------------------------------------------------------------------

@@ -124,6 +124,7 @@ local function begin_mark_provider_candidates(thread, needs)
 		or needs.singleton_key
 		or needs.and_spread
 		or needs.or_mask
+		or needs.or_fluid_mask
 		or needs.all_stacks
 	then
 		thread.current_provider_candidate_generation = nil
@@ -205,7 +206,14 @@ end
 ---@param provider Cybersyn.Order
 ---@param needs Cybersyn.Internal.Needs
 function LogisticsThread:reserve_provider_needs(provider, needs)
-	if needs.and_spread or needs.or_mask or needs.all_stacks then return end
+	if
+		needs.and_spread
+		or needs.or_mask
+		or needs.or_fluid_mask
+		or needs.all_stacks
+	then
+		return
+	end
 	local reservation_type = self.requester.reservation_type or "all"
 	if reservation_type == "dump" or reservation_type == "none" then return end
 

@@ -5,6 +5,8 @@
 local bbox_lib = require("lib.core.math.bbox")
 local pos_lib = require("lib.core.math.pos")
 
+local floor = math.floor
+
 local defines_front = defines.rail_direction.front
 local defines_back = defines.rail_direction.back
 
@@ -177,6 +179,8 @@ end
 -- Trains and carriages
 --------------------------------------------------------------------------------
 
+local INV_CW = defines.inventory.cargo_wagon
+
 ---Determine the net capacity of a train car. Returns `0, 0` for entities that
 ---are not train cars.
 ---@param carriage LuaEntity A *valid* carriage entity that is a rolling stock in a train.
@@ -186,12 +190,12 @@ function lib.get_carriage_capacity(carriage)
 	if
 		carriage.type == "cargo-wagon" or carriage.type == "infinity-cargo-wagon"
 	then
-		local inventory = carriage.get_inventory(defines.inventory.cargo_wagon)
+		local inventory = carriage.get_inventory(INV_CW)
 		return #inventory, 0
 	elseif carriage.type == "fluid-wagon" then
 		local wagon_proto = carriage.prototype
 		local cap = wagon_proto.get_fluid_capacity(carriage.quality)
-		return 0, math.floor(cap)
+		return 0, floor(cap)
 	else
 		return 0, 0
 	end
