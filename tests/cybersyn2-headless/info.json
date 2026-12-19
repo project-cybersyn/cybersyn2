@@ -1,0 +1,8 @@
+{
+  "name": "cybersyn2-tests",
+  "version": "0.1.0",
+  "title": "Cybersyn 2 tests",
+  "author": "Cybersyn 2 contributors",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.12", "cybersyn2"]
+}

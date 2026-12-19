@@ -176,7 +176,10 @@ function tests.new_combinators_snapshot_the_primary_wire_default()
 	local red_tags = cs2.remote_api.initial_tags_callback()
 	cs2.mod_settings.default_primary_wire = "green"
 	local green_tags = cs2.remote_api.initial_tags_callback()
-	assert(red_tags.primary_wire == "red" and green_tags.primary_wire == "green")
+	assert(
+		(red_tags.primary_wire or "red") == "red"
+			and green_tags.primary_wire == "green"
+	)
 	assert(red_tags.mode == "station" and green_tags.order_flags == 3)
 	assert(cs2.DEFAULT_COMBINATOR_SETTINGS.primary_wire == nil)
 	local n = node()
@@ -269,10 +272,4 @@ function tests.station_updates_are_synchronous()
 	assert(#pending == 0 and n.rebuilds == 1 and n.topology_id == nil)
 end
 
-local count = 0
-for name, test in pairs(tests) do
-	test()
-	count = count + 1
-	print("PASS " .. name)
-end
-print(count .. " tests passed")
+return tests

@@ -54,11 +54,33 @@ Run relevant checks for changed areas before finishing:
 - Do not modify either EmmyLua configuration file as part of validation.
 - Keep EmmyLua compatibility in mind (avoid patterns that break static analysis
   or completion).
-- Standalone mocked Lua tests for the main mod live in `tests/cybersyn2/`,
-  outside the mod so they are not packaged. Run each from the repository root
-  as `lua54 tests\cybersyn2\<name>.lua <absolute path to mods\cybersyn2>`.
-- Test mocks must not be indexed as types. The local `.emmyrc.json` should
-  list `"tests"` and `"mods/cybersyn2/lib/core/tests"` in `workspace.ignoreDir`.
+- Use headless Factorio for main-mod tests instead of a standalone Lua
+  interpreter. The test mod lives in `tests/cybersyn2-headless/`; it runs only
+  with a test argument and can access Cybersyn internals through the test-only
+  bootstrap in `control.lua`. The runner selects suites via
+  `--test-arg`/`script.test_arg`, advances real ticks, and signals completion
+  with `script.finish_test`.
+- Run all main-mod suites from the repository root with Node.js, Factorio 2.1,
+  and a checkout of the `0-things` dependency:
+
+  ```powershell
+  node tests\cybersyn2-headless\run.js <factorio.exe> <0-things-directory>
+  ```
+
+  An optional third argument selects one suite: `order-needs`,
+  `station-topology`, `pure-doctor`, `pure-station-topology`, or
+  `pure-volatile-inventory`. Append `:test-name` to select one case; an
+  optional fourth argument sets the tick limit (default 300). The runner
+  isolates Factorio's mod and user directories, checks the exit code and
+  explicit completion marker, and treats tick-limit expiry as failure even
+  though Factorio itself exits successfully.
+- The `pure-*` suites retain the original Lua fixtures and Factorio API mocks.
+  Their loader stages production sources in the temporary test mod so Factorio
+  can run each fixture in its own mock environment without `loadfile`. The
+  other suites exercise actual Factorio runtime objects. The shared core
+  submodule tests are outside this suite.
+- Test mocks must not be indexed as types. The local `.emmyrc.json` should list
+  `"tests"` and `"mods/cybersyn2/lib/core/tests"` in `workspace.ignoreDir`.
 
 ### Docs/site changes
 

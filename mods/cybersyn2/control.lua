@@ -97,6 +97,11 @@ require("scripts.commands")
 -- Main should run last.
 require("scripts.main")
 
+if script.active_mods["cybersyn2-tests"] and script.test_arg then
+	---@diagnostic disable-next-line: unresolved-require
+	require("__cybersyn2-tests__.runner")(event)
+end
+
 -- Enable support for the Global Variable Viewer debugging mod, if it is
 -- installed.
 ---@diagnostic disable-next-line: unresolved-require
