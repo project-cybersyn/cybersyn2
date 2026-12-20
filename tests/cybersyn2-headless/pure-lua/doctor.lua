@@ -109,7 +109,11 @@ local function fixture(independent)
 	local cs2 = { lib = {} }
 	local env = setmetatable({
 		cs2 = cs2,
-		storage = { combinators = {}, nodes = { node } },
+		storage = {
+			combinators = {},
+			nodes = { node },
+			stop_id_to_node_id = {},
+		},
 		game = { tick = 100, print = noop },
 		defines = {
 			wire_connector_id = {
@@ -349,6 +353,39 @@ function tests.failed_repairs_are_reported_and_ghosts_are_skipped()
 	assert(f.comb.red_inputs.copper == 768)
 	f.comb.real_entity = nil
 	assert(message(f.doctor.run(), "cybersyn2-doctor.summary")[3] == 1)
+end
+
+function tests.train_stop_priority_issues_are_fixed()
+	local f = fixture()
+	local stop = {
+		valid = true,
+		type = "train-stop",
+		unit_number = 300,
+		position = { x = 10, y = 20 },
+		surface = { name = "nauvis" },
+		train_stop_priority = 25,
+	}
+	local control = { set_priority = false }
+	stop.get_or_create_control_behavior = function() return control end
+	f.env.storage.nodes[2] = { id = 2, type = "stop", entity = stop }
+	f.env.storage.stop_id_to_node_id[stop.unit_number] = 2
+	local report = f.doctor.run()
+	assert(message(report, "cybersyn2-doctor.hard-priority")[3] == 25)
+	assert(message(report, "cybersyn2-doctor.train-stop-summary")[3] == 1)
+	report = f.doctor.run(true)
+	clean(report)
+	assert(message(report, "cybersyn2-doctor.train-stop-summary")[4] == 0)
+	assert(stop.train_stop_priority == 50 and not control.set_priority)
+
+	control.set_priority = true
+	stop.train_stop_priority = 80
+	report = f.doctor.run()
+	assert(message(report, "cybersyn2-doctor.circuit-priority"))
+	assert(not message(report, "cybersyn2-doctor.hard-priority"))
+	report = f.doctor.run(true)
+	clean(report)
+	assert(message(report, "cybersyn2-doctor.train-stop-summary")[4] == 0)
+	assert(stop.train_stop_priority == 50 and not control.set_priority)
 end
 
 function tests.command_rejects_unknown_arguments_without_running_repairs()

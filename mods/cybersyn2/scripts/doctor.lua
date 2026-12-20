@@ -287,12 +287,75 @@ local function diagnose_combinators(report, fix)
 	end
 end
 
+---@param report LocalisedString[]
+---@param fix boolean?
+local function diagnose_train_stop_priorities(report, fix)
+	local checked, found, remaining = 0, 0, 0
+	for _, node_id in pairs(storage.stop_id_to_node_id) do
+		local node = storage.nodes[node_id]
+		local entity = node and node.entity
+		if entity and entity.valid and entity.type == "train-stop" then
+			checked = checked + 1
+			local control =
+				entity.get_or_create_control_behavior() --[[@as LuaTrainStopControlBehavior]]
+			local circuit_priority = control.set_priority
+			local priority = entity.train_stop_priority
+			local location = string.format(
+				"[gps=%g,%g,%s]",
+				entity.position.x,
+				entity.position.y,
+				entity.surface.name
+			)
+			local issue
+			if circuit_priority then
+				issue = { "cybersyn2-doctor.circuit-priority", location }
+			elseif priority ~= 50 then
+				issue = {
+					"cybersyn2-doctor.hard-priority",
+					location,
+					priority,
+				}
+			end
+			if issue then
+				found = found + 1
+				report[#report + 1] = issue
+				if fix then
+					if circuit_priority then control.set_priority = false end
+					entity.train_stop_priority = 50
+					if circuit_priority then
+						report[#report + 1] = {
+							"cybersyn2-doctor.priority-repaired",
+							location,
+						}
+					end
+				end
+			end
+			if control.set_priority or entity.train_stop_priority ~= 50 then
+				remaining = remaining + 1
+				if fix then
+					report[#report + 1] = {
+						"cybersyn2-doctor.priority-remaining",
+						location,
+					}
+				end
+			end
+		end
+	end
+	report[#report + 1] = {
+		"cybersyn2-doctor.train-stop-summary",
+		checked,
+		found,
+		remaining,
+	}
+end
+
 ---@param fix boolean?
 ---@return LocalisedString[] report
 function lib.run(fix)
 	---@type LocalisedString[]
 	local report = { { "cybersyn2-doctor.header" } }
 	diagnose_combinators(report, fix)
+	diagnose_train_stop_priorities(report, fix)
 	if fix then report[#report + 1] = { "cybersyn2-doctor.fix-complete" } end
 	report[#report + 1] = { "cybersyn2-doctor.footer" }
 	return report
