@@ -381,7 +381,9 @@ function tests.train_stop_priority_issues_are_fixed()
 	stop.train_stop_priority = 80
 	report = f.doctor.run()
 	assert(message(report, "cybersyn2-doctor.circuit-priority"))
-	assert(not message(report, "cybersyn2-doctor.hard-priority"))
+	for _, entry in ipairs(report) do
+		assert(entry[1] ~= "cybersyn2-doctor.hard-priority")
+	end
 	report = f.doctor.run(true)
 	clean(report)
 	assert(message(report, "cybersyn2-doctor.train-stop-summary")[4] == 0)

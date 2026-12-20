@@ -60,20 +60,30 @@ Run relevant checks for changed areas before finishing:
   bootstrap in `control.lua`. The runner selects suites via
   `--test-arg`/`script.test_arg`, advances real ticks, and signals completion
   with `script.finish_test`.
-- Run all main-mod suites from the repository root with Node.js, Factorio 2.1,
-  and a checkout of the `0-things` dependency:
+- Use the official test runner rather than ad hoc test scripts. Run all
+  main-mod suites and runner tests from the repository root with Node.js,
+  Factorio 2.1, and a checkout of the `0-things` dependency:
 
   ```powershell
-  node tests\cybersyn2-headless\run.js <factorio.exe> <0-things-directory>
+  node tests\run.js
   ```
 
-  An optional third argument selects one suite: `order-needs`,
-  `station-topology`, `pure-doctor`, `pure-station-topology`, or
-  `pure-volatile-inventory`. Append `:test-name` to select one case; an
-  optional fourth argument sets the tick limit (default 300). The runner
-  isolates Factorio's mod and user directories, checks the exit code and
-  explicit completion marker, and treats tick-limit expiry as failure even
-  though Factorio itself exits successfully.
+  The runner discovers Factorio in Steam libraries and defaults to a sibling
+  `0-things` checkout. Use `--factorio <install-directory-or-executable>` and
+  `--things <mod-directory>` to override those paths. Supply one or more
+  selectors to run only those suites: `order-needs`, `station-topology`,
+  `pure-doctor`, `pure-station-topology`, `pure-volatile-inventory`, or
+  `runner`. Append `:test-name` to select a case. Use `--ticks <number>` to
+  change the default tick limit of 300. For example:
+
+  ```powershell
+  node tests\run.js pure-doctor:command_rejects_unknown_arguments_without_running_repairs
+  ```
+
+  The runner isolates Factorio's mod and user directories, checks the exit
+  code and explicit completion marker, and treats tick-limit expiry as failure
+  even though Factorio itself exits successfully. Run
+  `node tests\run.js --help` for usage.
 - The `pure-*` suites retain the original Lua fixtures and Factorio API mocks.
   Their loader stages production sources in the temporary test mod so Factorio
   can run each fixture in its own mock environment without `loadfile`. The
