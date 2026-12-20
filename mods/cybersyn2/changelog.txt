@@ -4,6 +4,7 @@ Date: ????
   Changes:
     - OR orders now work with fluids. See the updated documentation for details.
     - Added a mod setting for the default primary wire color for newly built combinators.
+    - Added priority diagnostics to the doctor command.
   Bugfixes:
     - Fixed an issue where invisible circuit change detectors could potentially be destroyed by incidental damage.
 ---------------------------------------------------------------------------------------------------
