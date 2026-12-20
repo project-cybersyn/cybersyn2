@@ -196,8 +196,12 @@ local tests = {}
 function tests.migration_protects_cs2_mines_and_attached_legacy_mines_only()
 	local f = fixture()
 	local legacy = f.children._trigger.entity
+	local red_latch = f.children._red_latch.entity
+	local green_latch = f.children._green_latch.entity
 	legacy.name = "things-land-mine-invisible"
 	legacy.destructible = true
+	red_latch.destructible = true
+	green_latch.destructible = true
 	local orphan = {
 		name = "cybersyn2-circuit-trigger",
 		type = "land-mine",
@@ -241,13 +245,21 @@ function tests.migration_protects_cs2_mines_and_attached_legacy_mines_only()
 	)
 	migration()
 	assert(not orphan.destructible and not legacy.destructible)
+	assert(not red_latch.destructible and not green_latch.destructible)
 	assert(player_mine.destructible and other_legacy.destructible)
 	assert(ghost.destructible)
 	legacy.destructible = true
 	legacy.valid = false
+	red_latch.destructible = true
+	red_latch.type = "constant-combinator"
+	green_latch.destructible = true
+	green_latch.valid = false
 	migration()
 	assert(legacy.destructible)
+	assert(red_latch.destructible and green_latch.destructible)
 	f.children._trigger = nil
+	f.children._red_latch = nil
+	f.children._green_latch = nil
 	migration()
 end
 

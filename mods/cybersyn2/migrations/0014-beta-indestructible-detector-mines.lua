@@ -26,4 +26,11 @@ for _, combinator in pairs(storage.combinators) do
 	then
 		mine.destructible = false
 	end
+	for _, key in ipairs({ "_red_latch", "_green_latch" }) do
+		local latch_child = things.parent_child_v1.get_child(combinator.id, key)
+		local latch = latch_child and latch_child.entity
+		if latch and latch.valid and latch.type == "decider-combinator" then
+			latch.destructible = false
+		end
+	end
 end
