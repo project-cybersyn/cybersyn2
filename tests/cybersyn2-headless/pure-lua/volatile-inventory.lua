@@ -123,7 +123,13 @@ local function fixture()
 			create_or_update_era_counter = noop,
 		},
 		["lib.signal"] = {
-			signals_to_signal_counts = function(signals) return signals end,
+			signals_to_signal_counts = function(signals)
+				local counts = {}
+				for key, value in pairs(signals) do
+					counts[key] = value
+				end
+				return counts
+			end,
 			classify_key = function() return "cargo", "item" end,
 			key_is_cargo = function() return true end,
 			key_is_fluid = function() return false end,
@@ -167,6 +173,7 @@ local function fixture()
 		{ is_input = true, independent_input_wires = true }
 	cs2.combinator_modes.inventory =
 		{ is_input = true, independent_input_wires = true }
+	cs2.combinator_modes.dt = { is_input = true }
 	cs2.get_combinator_mode = function(mode) return cs2.combinator_modes[mode] end
 	cs2.iterate_combinators = function(node)
 		local function iter(set, last)
@@ -205,6 +212,7 @@ local function fixture()
 		"order_secondary_round_to_stacks",
 		"order_secondary_reservation_type",
 		"shared_inventory_independent_orders",
+		"dt_unstacked",
 	}) do
 		Combinator["get_" .. name] = noop
 	end
@@ -309,6 +317,8 @@ local function fixture()
 end
 
 local tests = {}
+
+local function assert_equal(actual, expected) assert(actual == expected) end
 
 function tests.volatile_station_waits_for_a_safe_read()
 	local f = fixture()
@@ -542,6 +552,59 @@ function tests.shared_deferred_input_keeps_stations_dirty()
 	f.poll(slave)
 	assert(not master:is_dirty() and not slave:is_dirty())
 	assert(f.order(master, slave.id, comb.id, "red").provides.copper == 5)
+end
+
+function tests.shared_slave_retries_deferred_station_settings()
+	local f = fixture()
+	local master, slave = f.stop(false), f.stop(false)
+	f.combinator(master, "station", {}, {})
+	local red = { ["signal-A"] = 1 }
+	local station = f.combinator(slave, "station", red, {})
+	station.get_signal_reserved_slots = function() return { name = "signal-A" } end
+	f.share(master, { slave })
+	f.advance(60)
+	f.poll(master)
+	f.poll(slave)
+	assert_equal(slave.reserved_slots, 1)
+	assert(not slave:is_dirty())
+
+	f.advance()
+	station.inputs_dirty = true
+	station:read_inputs()
+	red["signal-A"] = 2
+	station.inputs_dirty = true
+	slave:mark_dirty()
+	f.poll(slave)
+	assert(slave:is_dirty(), "Deferred station settings were marked clean")
+	f.advance()
+	f.poll(slave)
+	assert_equal(slave.reserved_slots, 2)
+	assert(not slave:is_dirty())
+end
+
+function tests.deferred_threshold_inputs_are_retried()
+	local f = fixture()
+	local stop = f.stop(false)
+	f.combinator(stop, "station", {}, {})
+	local red = { iron = 1 }
+	local dt = f.combinator(stop, "dt", red, {})
+	stop:rebuild_inventory()
+	f.advance(60)
+	f.poll(stop)
+	assert_equal(stop.thresholds_in.iron, 1)
+
+	f.advance()
+	dt.inputs_dirty = true
+	dt:read_inputs()
+	red.iron = 2
+	dt.inputs_dirty = true
+	stop:mark_dirty()
+	f.poll(stop)
+	assert(stop:is_dirty(), "Deferred threshold inputs were marked clean")
+	f.advance()
+	f.poll(stop)
+	assert_equal(stop.thresholds_in.iron, 2)
+	assert(not stop:is_dirty())
 end
 
 function tests.departure_performs_an_opportunistic_read()

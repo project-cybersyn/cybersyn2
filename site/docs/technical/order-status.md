@@ -32,9 +32,16 @@ A provider, requester, and vehicle were matched, but the requester exceeded the 
 
 ## Late invalidation
 
-A provider, requester, and vehicle were matched, but a game state change invalidated the delivery before the dispatch loop reached the final routing step. There are several possibilities:
+A provider, requester, and vehicle were matched, but the delivery could not be routed. There are several possibilities:
 
 - The vehicle became invalid. (E.g., was destroyed etc.)
 - One of the two nodes became invalid (e.g., train stop destroyed, combinators destroyed...)
 - The vehicle has no fuel.
-- The final generated manifest was empty.
+- The final generated manifest was empty. For example, the provider's reserved
+  slots or fluid capacity may leave no room for the matched cargo. Reserved
+  capacity is applied after vehicle selection, so another train may be suitable
+  even though the selected train is not.
+
+If reserved slots come from a circuit signal, check its value on the provider's
+primary input wire. Run [the doctor](./doctor.md) to check for stale circuit
+inputs or a damaged change detector.

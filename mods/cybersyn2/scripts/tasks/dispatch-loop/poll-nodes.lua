@@ -191,6 +191,7 @@ function LogisticsThread:poll_train_stop_station_comb(workload, stop)
 	-- Read primary input wire
 	local primary_wire = comb:get_primary_wire()
 	comb:read_inputs(nil, workload)
+	if comb.inputs_dirty then self.node_inventory_read_failed = true end
 	local inputs = comb.red_inputs
 	if primary_wire == "green" then inputs = comb.green_inputs end
 	if not inputs then
@@ -304,6 +305,7 @@ function LogisticsThread:poll_dt_combs(workload, stop)
 	for _, comb in cs2.iterate_combinators(stop) do
 		if comb.mode ~= "dt" then goto continue end
 		comb:read_inputs(nil, workload)
+		if comb.inputs_dirty then self.node_inventory_read_failed = true end
 		local inputs = comb.inputs
 		if not inputs then goto continue end
 		local stacked = not comb:get_dt_unstacked()

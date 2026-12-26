@@ -1,5 +1,6 @@
 local cs2 = _G.cs2
 local things = require("__0-things__.client.client")
+local signal_lib = require("__cybersyn2__.lib.core.signal")
 
 return function(events)
 	local offset = 0
@@ -245,6 +246,69 @@ return function(events)
 				assert(count(node) > before and node.topology_id == nil)
 			end
 		)
+	end
+
+	function tests.reserved_slot_signal_changes_reach_station_polling()
+		return fixture({ { { mode = "station" } } }, function(f)
+			local node, comb = f[1].node, f[1].combinators[1]
+			local source = assert(game.surfaces[1].create_entity({
+				name = "constant-combinator",
+				position = { offset + 15, 0 },
+				force = "player",
+			}))
+			local wire = defines.wire_connector_id.circuit_red
+			assert(
+				source.get_wire_connector(wire, true).connect_to(
+					comb.real_entity.get_wire_connector(
+						defines.wire_connector_id.combinator_input_red,
+						true
+					),
+					false
+				)
+			)
+			comb:set_primary_wire("red")
+			comb:set_signal_reserved_slots({ type = "virtual", name = "signal-A" })
+			local behavior = source.get_or_create_control_behavior()
+			local values = { 1, 40, 3, 0 }
+			local index = 0
+			local attempts = 0
+			local function set_next()
+				index = index + 1
+				if not values[index] then return end
+				local value = values[index]
+				assert(
+					signal_lib.apply_simple_cccb(
+						behavior,
+						{ { type = "virtual", name = "signal-A" } },
+						{ value }
+					)
+				)
+				attempts = 0
+				local function wait_for_change()
+					attempts = attempts + 1
+					assert(attempts <= 30, "Circuit change detector did not fire")
+					if not comb.inputs_dirty or not node:is_dirty() then
+						return wait_for_change
+					end
+					if
+						not cs2.LogisticsThread.poll_train_stop_station_comb(
+							{ node_is_dirty = 1 },
+							nil,
+							node
+						)
+					then
+						return wait_for_change
+					end
+					assert(node.reserved_slots == value, "Incorrect reserved slot value")
+					node:mark_clean()
+					return set_next()
+				end
+				return wait_for_change
+			end
+			comb:read_inputs(true)
+			node:mark_clean()
+			return set_next()
+		end)
 	end
 
 	return tests
