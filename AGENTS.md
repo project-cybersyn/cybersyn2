@@ -118,4 +118,6 @@ Before considering work complete:
 - Code is formatted/typechecked for affected areas.
 - Migrations are included when needed for save compatibility.
 - Docs are updated for user-visible changes.
-- Changelog updates are included when requested by the task.
+- Draft changelog entries in the affected mod's `changelog.txt` for all
+  user-visible code changes, including bug fixes, and whenever otherwise
+  requested. Follow the existing changelog format.
