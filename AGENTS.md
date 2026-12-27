@@ -44,13 +44,21 @@ Run relevant checks for changed areas before finishing:
 
 ### Lua / mod changes
 
-- Format with `stylua` (repo has `stylua.toml`, tabs + 80 columns).
+- Format with an installed `stylua` or the VS Code StyLua extension (repo has
+  `stylua.toml`, tabs + 80 columns).
 - Do not run Selene; it is obsolete for this repository.
 - Do not run LuaLS; this repository uses EmmyLua for Lua analysis.
 - Check affected files through VS Code Problems diagnostics, which include
   diagnostics published by the EmmyLua language server.
 - Run `emmylua_check . --severity error` from the repository root. Omitting
   `--config` makes the checker load both `.emmyrc.json` and `.luarc.json`.
+- For `stylua` and `emmylua_check`, reuse globally installed tools or available
+  VS Code extensions. If a tool is unavailable, offer to install it globally or
+  skip its check; if installation is not possible or the user declines, skip
+  the check and report that it was skipped. VS Code Problems diagnostics do not
+  replace the repository-wide `emmylua_check` command.
+- Do not compile or install separate private copies of these tools for each
+  agent run.
 - Do not modify either EmmyLua configuration file as part of validation.
 - Keep EmmyLua compatibility in mind (avoid patterns that break static analysis
   or completion).

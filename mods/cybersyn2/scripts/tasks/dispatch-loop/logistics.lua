@@ -895,7 +895,7 @@ function LogisticsThread:route_train()
 	-- Verify we have a manifest
 	local mi1, mq1 = next(manifest)
 	if (not mi1) or (mq1 < 1) then
-		requester:set_status(OrderStatus.invalidation)
+		requester:set_status(OrderStatus.empty_manifest)
 		self:set_state("loop_matches")
 		return
 	end

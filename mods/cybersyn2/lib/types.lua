@@ -170,6 +170,7 @@ local OrderStatus = {
 	"delivery",
 	"provider_queue_full",
 	"requester_max_deliveries",
+	"empty_manifest",
 	["fulfilled"] = 1,
 	["no_provider"] = 2,
 	["no_vehicle"] = 3,
@@ -179,6 +180,7 @@ local OrderStatus = {
 	["delivery"] = 7,
 	["provider_queue_full"] = 8,
 	["requester_max_deliveries"] = 9,
+	["empty_manifest"] = 10,
 }
 lib.OrderStatus = OrderStatus
 
@@ -192,6 +194,7 @@ local OrderStatusColor = {
 	[OrderStatus.delivery] = "green",
 	[OrderStatus.provider_queue_full] = "yellow",
 	[OrderStatus.requester_max_deliveries] = "yellow",
+	[OrderStatus.empty_manifest] = "red",
 }
 lib.OrderStatusColor = OrderStatusColor
 
@@ -211,6 +214,7 @@ local OrderStatusDescription = {
 	[OrderStatus.requester_max_deliveries] = {
 		"cybersyn2-gui.order-status-requester-max-deliveries",
 	},
+	[OrderStatus.empty_manifest] = { "cybersyn2-gui.order-status-empty-manifest" },
 }
 lib.OrderStatusDescription = OrderStatusDescription
 
@@ -230,6 +234,9 @@ local OrderShortStatusDescription = {
 	},
 	[OrderStatus.requester_max_deliveries] = {
 		"cybersyn2-gui.order-status-short-queue-full",
+	},
+	[OrderStatus.empty_manifest] = {
+		"cybersyn2-gui.order-status-short-empty-manifest",
 	},
 }
 lib.OrderStatusShortDescription = OrderShortStatusDescription

@@ -1,5 +1,6 @@
 local Order = _G.cs2.Order
 local Inventory = _G.cs2.Inventory
+local OrderStatus = require("__cybersyn2__.lib.types").OrderStatus
 
 local function order(fields)
 	local inventory = Inventory:new()
@@ -202,6 +203,95 @@ function tests.or_fluids_respect_depletion_and_fullness_thresholds()
 	local needs = assert(req:compute_needs())
 	assert(needs.or_fluid_qty == 4000)
 	assert(provider({ steam = 4000 }):satisfy_needs(nil, needs))
+end
+
+local function route_with_capacity(settings)
+	local requester = order({})
+	requester.inventory.last_consumed_tick = {}
+	requester.mark_needs_as_stale = function() end
+	local node = {
+		id = 1,
+		reserved_slots = settings.reserved_slots,
+		reserved_capacity = settings.reserved_capacity,
+		spillover = settings.spillover,
+		is_valid = function() return true end,
+		is_queue_full = function() return false end,
+		has_max_deliveries = function() return false end,
+	}
+	local train = {
+		id = 1,
+		item_slot_capacity = 40,
+		fluid_capacity = 25000,
+		is_valid = function() return true end,
+		has_fuel = function() return settings.fuel ~= false end,
+		get_wagon_counts = function() return 1, 1 end,
+	}
+	local thread = {
+		best_train = train,
+		best_train_index = 1,
+		trains = { train },
+		avail_trains = { true },
+		match = {
+			requester = requester,
+			provider = { round_to_stacks = settings.round, inventory = {} },
+			requester_node = node,
+			provider_node = node,
+			needs = {},
+			satisfaction = { items = settings.items, fluids = settings.fluids },
+		},
+		set_state = function(self, state) self.state = state end,
+	}
+	local delivery_class = _G.cs2.TrainDelivery
+	local original_new = delivery_class.new
+	local delivered_manifest
+	delivery_class.new = function(_, _, _, _, _, manifest)
+		delivered_manifest = manifest
+		return {}
+	end
+	local ok, err = pcall(_G.cs2.LogisticsThread.route_train, thread)
+	delivery_class.new = original_new
+	assert(ok, err)
+	assert(thread.state == "loop_matches")
+	return requester.status, delivered_manifest
+end
+
+function tests.routing_reports_empty_manifests()
+	local cases = {
+		{ reserved_slots = 40, items = { ["iron-plate"] = 100 } },
+		{ spillover = 4000, items = { ["iron-plate"] = 100 } },
+		{ spillover = 3901, round = true, items = { ["iron-plate"] = 200 } },
+		{ reserved_capacity = 25000, fluids = { water = 10000 } },
+		{ round = true, items = { ["iron-plate"] = 50 } },
+		{ reserved_slots = 39, round = true, items = { ["iron-plate"] = 50 } },
+		{},
+	}
+	for _, case in ipairs(cases) do
+		local actual, manifest = route_with_capacity(case)
+		assert(actual == OrderStatus.empty_manifest and not manifest)
+	end
+end
+
+function tests.routing_preserves_other_invalidations_and_mixed_deliveries()
+	local actual, manifest = route_with_capacity({
+		fuel = false,
+		reserved_slots = 40,
+		items = { ["iron-plate"] = 100 },
+	})
+	assert(actual == OrderStatus.invalidation and not manifest)
+
+	actual, manifest = route_with_capacity({
+		reserved_slots = 40,
+		items = { ["iron-plate"] = 100 },
+		fluids = { water = 10000 },
+	})
+	assert(actual == OrderStatus.delivery and manifest.water == 10000)
+
+	actual, manifest = route_with_capacity({
+		reserved_capacity = 25000,
+		items = { ["iron-plate"] = 100 },
+		fluids = { water = 10000 },
+	})
+	assert(actual == OrderStatus.delivery and manifest["iron-plate"] == 100)
 end
 
 return tests

@@ -30,6 +30,16 @@ A provider, requester, and vehicle were matched, but the provider's queue became
 
 A provider, requester, and vehicle were matched, but the requester exceeded the global max delivery setting.
 
+## Empty manifest
+
+A vehicle was selected, but no cargo could be added to the delivery manifest.
+Check the provider's locked (reserved) slots, reserved fluid capacity, and
+spillover settings: they can leave no room for the matched cargo. Whole-stack rounding can also result in an empty manifest.
+
+If reserved slots come from a circuit signal, check its value on the provider's
+primary input wire. Run [the doctor](./doctor.md) to check for stale circuit
+inputs or a damaged change detector.
+
 ## Late invalidation
 
 A provider, requester, and vehicle were matched, but the delivery could not be routed. There are several possibilities:
@@ -37,11 +47,3 @@ A provider, requester, and vehicle were matched, but the delivery could not be r
 - The vehicle became invalid. (E.g., was destroyed etc.)
 - One of the two nodes became invalid (e.g., train stop destroyed, combinators destroyed...)
 - The vehicle has no fuel.
-- The final generated manifest was empty. For example, the provider's reserved
-  slots or fluid capacity may leave no room for the matched cargo. Reserved
-  capacity is applied after vehicle selection, so another train may be suitable
-  even though the selected train is not.
-
-If reserved slots come from a circuit signal, check its value on the provider's
-primary input wire. Run [the doctor](./doctor.md) to check for stale circuit
-inputs or a damaged change detector.
