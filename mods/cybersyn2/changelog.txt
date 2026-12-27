@@ -8,6 +8,7 @@ Date: ????
   Bugfixes:
     - Fixed an issue where invisible circuit change detectors could potentially be destroyed by incidental damage.
     - Fixed an issue where main wire inputs were sometimes not reread properly at shared slaves.
+    - Fixed some small manager layout issues.
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.3
 Date: 2026-12-13

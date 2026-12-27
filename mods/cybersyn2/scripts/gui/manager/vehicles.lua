@@ -359,6 +359,8 @@ lib.VehiclesTab = relm.define(
 				style = "inside_shallow_frame_with_padding",
 				horizontally_stretchable = true,
 				vertically_stretchable = false,
+				top_padding = 8,
+				bottom_padding = 8,
 				vertical_align = "center",
 			}, {
 				elts.TopologySelector({
