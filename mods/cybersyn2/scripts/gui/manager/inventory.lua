@@ -22,6 +22,7 @@ local key_to_signal = siglib.key_to_signal
 local next = next
 local NO_PROVIDER = types.OrderStatus.no_provider
 local vector_add = tlib.vector_add
+local HIDE_DUMP_SETTING = "cybersyn2-setting-hide-dump-unmatched"
 
 local lib = {}
 
@@ -147,7 +148,7 @@ local Requested = relm.define(
 
 local Unmatched = relm.define(
 	"Manager.Unmatched",
-	---@param props {orders: Cybersyn.Order[], cargo: SignalID?, set_cargo: fun(cargo: SignalID?)}
+	---@param props {topology_id: Id?, player_index: int, orders: Cybersyn.Order[], cargo: SignalID?, set_cargo: fun(cargo: SignalID?)}
 	function(props)
 		local orders = props.orders
 		local cargo = props.cargo
@@ -156,11 +157,31 @@ local Unmatched = relm.define(
 		local repaint = relm_util.use_throttled_repaint(250)
 		relm_util.use_event_handler("cs2.logistics_loop_start", repaint)
 
-		---@type SignalCounts
-		local vector = {}
-		for _, order in pairs(orders) do
-			if order.status == NO_PROVIDER then order:add_deficits(vector) end
-		end
+		relm_util.use_event_handler(
+			"cs2.mod_settings_changed",
+			function(me, _, setting_name)
+				if setting_name == HIDE_DUMP_SETTING then relm.paint(me) end
+			end
+		)
+
+		local vector = relm.use_result(function()
+			local player_settings = settings.get_player_settings(props.player_index)
+			local hide_dump = player_settings[HIDE_DUMP_SETTING].value
+			-- Not limited by the network filter, as a listed order may be matched
+			-- via another of its networks.
+			local stock = cs2.get_provider_stock(props.topology_id)
+			---@type SignalCounts
+			local deficits = {}
+			for _, order in pairs(orders) do
+				if
+					order.status == NO_PROVIDER
+					and not (hide_dump and order.reservation_type == "dump")
+				then
+					order:add_deficits(deficits, stock)
+				end
+			end
+			return deficits
+		end)
 
 		return Col({
 			signals = vector,
@@ -217,7 +238,7 @@ local InTransit = relm.define(
 
 lib.InventoryTab = relm.define(
 	"Manager.InventoryTab",
-	---@param props {active_topology_id: integer?, set_active_topology_id: fun(id: integer?), cargo: SignalID?, set_cargo: fun(cargo: SignalID?), network: string?, set_network: fun(network: string?)}
+	---@param props {player_index: int, active_topology_id: integer?, set_active_topology_id: fun(id: integer?), cargo: SignalID?, set_cargo: fun(cargo: SignalID?), network: string?, set_network: fun(network: string?)}
 	function(props)
 		local active_topology_id, set_active_topology_id =
 			props.active_topology_id, props.set_active_topology_id
@@ -297,6 +318,8 @@ lib.InventoryTab = relm.define(
 					set_cargo = set_cargo,
 				}),
 				Unmatched({
+					topology_id = active_topology_id,
+					player_index = props.player_index,
 					orders = orders_result,
 					cargo = cargo,
 					set_cargo = set_cargo,

@@ -294,4 +294,144 @@ function tests.routing_preserves_other_invalidations_and_mixed_deliveries()
 	assert(actual == OrderStatus.delivery and manifest["iron-plate"] == 100)
 end
 
+local function deficits(req, providers)
+	local stock = {}
+	for _, prov in pairs(providers) do
+		for key, qty in pairs(prov.provides) do
+			stock[key] = stock[key] or { total = 0, offers = {} }
+			stock[key].total = stock[key].total + qty
+			table.insert(stock[key].offers, { order = prov, qty = qty })
+		end
+	end
+	local vector = {}
+	req:add_deficits(vector, stock)
+	return vector
+end
+
+local function provider_on(node_id, mask, contents)
+	local result = provider(contents)
+	result.node_id = node_id
+	result.networks = { ["signal-A"] = mask }
+	return result
+end
+
+local function assert_counts(actual, expected)
+	local message = "Expected "
+		.. serpent.line(expected)
+		.. ", got "
+		.. serpent.line(actual)
+	assert(table_size(actual) == table_size(expected), message)
+	for key, count in pairs(expected) do
+		assert(actual[key] == count, message)
+	end
+end
+
+function tests.deficits_covered_by_providers_are_left_out()
+	local req = order({
+		requests = {
+			["iron-plate"] = 100,
+			["copper-plate"] = 100,
+			stone = 100,
+			coal = 100,
+		},
+		requested_fluids = { water = 1000, steam = 1000 },
+		networks = { ["signal-A"] = 1 },
+		inv = { ["iron-plate"] = 90, coal = 100 },
+	})
+	local all = {
+		["iron-plate"] = 10,
+		["copper-plate"] = 100,
+		stone = 100,
+		water = 1000,
+		steam = 1000,
+	}
+	local vector = {}
+	req:add_deficits(vector)
+	assert_counts(vector, all)
+	assert_counts(deficits(req, {}), all)
+	assert_counts(
+		deficits(req, {
+			provider_on(1, 1, { ["iron-plate"] = 10, stone = 60, water = 1000 }),
+			provider_on(2, 1, { ["copper-plate"] = 99, stone = 40, steam = 999 }),
+		}),
+		{ ["copper-plate"] = 100, steam = 1000 }
+	)
+end
+
+function tests.deficits_ignore_stock_that_cannot_be_sent()
+	local req = order({
+		requests = { ["iron-plate"] = 100 },
+		networks = { ["signal-A"] = 1 },
+	})
+	local missing = { ["iron-plate"] = 100 }
+	-- Other network
+	local prov = provider_on(1, 2, { ["iron-plate"] = 100 })
+	assert_counts(deficits(req, { prov }), missing)
+	prov.networks = { ["signal-A"] = 3 }
+	assert_counts(deficits(req, { prov }), {})
+	-- Same station
+	prov.node_id = req.node_id
+	assert_counts(deficits(req, { prov }), missing)
+end
+
+function tests.deficits_count_shared_provider_stock_once()
+	local req = order({
+		requests = { ["iron-plate"] = 100 },
+		networks = { ["signal-A"] = 1 },
+	})
+	local primary = provider_on(1, 1, { ["iron-plate"] = 60 })
+	local secondary = provider_on(1, 1, { ["iron-plate"] = 60 })
+	assert_counts(deficits(req, { primary, secondary }), {})
+	secondary.inventory = primary.inventory
+	assert_counts(deficits(req, { primary, secondary }), { ["iron-plate"] = 100 })
+end
+
+function tests.deficits_consider_quality_spread()
+	local req = order({
+		requests = { ["iron-plate"] = 100 },
+		networks = { ["signal-A"] = 1 },
+	})
+	local prov =
+		provider_on(1, 1, { ["iron-plate"] = 50, ["iron-plate|uncommon"] = 50 })
+	assert_counts(deficits(req, { prov }), { ["iron-plate"] = 100 })
+	req.quality_spread = { normal = true, uncommon = true }
+	assert_counts(deficits(req, { prov }), {})
+end
+
+function tests.deficits_count_own_stock_of_accepted_qualities_only()
+	local req = order({
+		requests = { ["iron-plate"] = 100 },
+		networks = { ["signal-A"] = 1 },
+		inv = { ["iron-plate"] = 90, ["iron-plate|uncommon"] = 60 },
+		quality_spread = { uncommon = true, rare = true },
+	})
+	assert_counts(deficits(req, {}), { ["iron-plate"] = 40 })
+	local prov = provider_on(1, 1, { ["iron-plate|rare"] = 39 })
+	assert_counts(deficits(req, { prov }), { ["iron-plate"] = 40 })
+	prov = provider_on(1, 1, { ["iron-plate|rare"] = 40 })
+	assert_counts(deficits(req, { prov }), {})
+	req.inventory:set_base({ ["iron-plate|uncommon"] = 100 })
+	assert_counts(deficits(req, {}), {})
+end
+
+function tests.deficits_of_or_requests_ignore_providers()
+	local req = order({
+		item_mode = "or",
+		requests = { ["iron-plate"] = 1, ["copper-plate"] = 1 },
+		request_stacks = 10,
+		requested_fluids = { water = 1 },
+		networks = { ["signal-A"] = 1 },
+	})
+	local prov = provider_on(1, 1, { ["iron-plate"] = 100, water = 100 })
+	assert_counts(
+		deficits(req, { prov }),
+		{ ["iron-plate"] = 1, ["copper-plate"] = 1 }
+	)
+	req.or_fluid_qty = 1000
+	assert_counts(
+		deficits(req, { prov }),
+		{ ["iron-plate"] = 1, ["copper-plate"] = 1, water = 1 }
+	)
+end
+
 return tests

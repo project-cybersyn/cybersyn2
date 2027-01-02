@@ -5,6 +5,9 @@ Date: ????
     - OR orders now work with fluids. See the updated documentation for details.
     - Added a mod setting for the default primary wire color for newly built combinators.
     - Added priority diagnostics to the doctor command.
+    - The Unmatched column in the manager now only shows cargo that providers don't have enough of, rather than everything the unmatched order is short of. OR requests are listed regardless of provider stock.
+    - The Unmatched column in the manager now counts a station's own stock of all accepted qualities when an order uses quality spread.
+    - The Unmatched column in the manager no longer shows orders with the "Dump" reservation type. This can be changed with a per-player mod setting.
     - Added an order status for deliveries blocked by a late empty manifest. This can be caused by locked slots or spillover exceeding wagon capacity.
   Bugfixes:
     - Fixed an issue where invisible circuit change detectors could potentially be destroyed by incidental damage.

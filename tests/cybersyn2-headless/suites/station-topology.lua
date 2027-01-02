@@ -1,6 +1,7 @@
 local cs2 = _G.cs2
 local things = require("__0-things__.client.client")
 local signal_lib = require("__cybersyn2__.lib.core.signal")
+local cmt = require("__cybersyn2__.lib.core.cmt")
 
 return function(events)
 	local offset = 0
@@ -308,6 +309,40 @@ return function(events)
 			comb:read_inputs(true)
 			node:mark_clean()
 			return set_next()
+		end)
+	end
+
+	function tests.provider_stock_ignores_loop_reservations_but_not_deliveries()
+		return fixture({ { { mode = "station" } } }, function(nodes)
+			local node = nodes[1].node
+			local top = cs2.get_or_create_topology_by_name("provider-stock")
+			node.topology_id = top.id
+			node.is_producer = true
+			local inventory = node:get_inventory()
+			inventory.inventory = { ["iron-plate"] = 1000 }
+			local order = cs2.Order:new(inventory, node.id, "primary", 0, "red")
+			order.provides = { ["iron-plate"] = 400 }
+			inventory.orders = { order }
+			local function get_qty()
+				local cargo = cs2.get_provider_stock(top.id)["iron-plate"]
+				return cargo and cargo.total or 0
+			end
+
+			assert(get_qty() == 400)
+			inventory:add_single_item_outflow("iron-plate", 150)
+			assert(get_qty() == 250)
+
+			local thread = assert(cmt.get(top.thread_id))
+			thread.requester = { reservation_type = "all" }
+			thread:reserve_provider_needs(order, { items = { ["iron-plate"] = 900 } })
+			assert(inventory.outflow["iron-plate"] == 400)
+			assert(get_qty() == 250)
+			thread:release_reservations(1)
+			assert(inventory.outflow["iron-plate"] == 150)
+			assert(get_qty() == 250)
+
+			node.is_producer = false
+			assert(get_qty() == 0)
 		end)
 	end
 

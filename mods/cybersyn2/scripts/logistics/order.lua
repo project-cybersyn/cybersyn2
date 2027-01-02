@@ -535,26 +535,83 @@ function Order:add_requests(vector)
 	end
 end
 
+---Get the signal keys of all cargos that satisfy a request.
+---@param order Cybersyn.Order
+---@param signal_key SignalKey Key of the requested cargo.
+---@return SignalKey[]
+local function get_accepted_keys(order, signal_key)
+	local spread = order.quality_spread
+	if not spread or key_is_fluid(signal_key) then return { signal_key } end
+	local keys = {}
+	for quality in pairs(spread) do
+		keys[#keys + 1] = exploded_signal_to_key(signal_key, "item", quality)
+	end
+	return keys
+end
+
+---Determine if providers on matching networks have at least the given quantity.
+---@param order Cybersyn.Order
+---@param keys SignalKey[] Cargos to count towards the quantity.
+---@param qty uint
+---@param stock Cybersyn.Internal.ProviderStock
+---@return boolean
+local function is_in_stock(order, keys, qty, stock)
+	-- Usually decides shortages without matching any networks.
+	local max_available = 0
+	for _, key in pairs(keys) do
+		local cargo = stock[key]
+		if cargo then max_available = max_available + cargo.total end
+	end
+	if max_available < qty then return false end
+
+	local available = 0
+	for _, key in pairs(keys) do
+		-- Orders sharing an inventory offer the same stock, so count it only once.
+		local counted = {}
+		for _, offer in pairs(stock[key] and stock[key].offers or EMPTY) do
+			local provider = offer.order
+			local prev_qty = counted[provider.inventory] or 0
+			if
+				offer.qty > prev_qty
+				and provider.node_id ~= order.node_id
+				and order:matches_networks(provider)
+			then
+				available = available + offer.qty - prev_qty
+				if available >= qty then return true end
+				counted[provider.inventory] = offer.qty
+			end
+		end
+	end
+	return false
+end
+
 ---Add requested quantities compensated by inventory/inflow to the given vector.
 ---@param vector SignalCounts
-function Order:add_deficits(vector)
+---@param stock Cybersyn.Internal.ProviderStock? If given, deficits that the providers have enough stock to cover are left out. Does not apply to OR requests, as their quantities are not per cargo.
+function Order:add_deficits(vector, stock)
 	local inv = self.inventory
 	local has = inv.inventory or EMPTY
 	local inflow = inv.inflow or EMPTY
-	for signal_key, count in pairs(self.requests or EMPTY) do
-		local inv_qty = (has[signal_key] or 0) + (inflow[signal_key] or 0)
-		local deficit = max(count - inv_qty, 0)
-		if deficit > 0 then
-			vector[signal_key] = (vector[signal_key] or 0) + deficit
+
+	---@param requests SignalCounts
+	---@param is_or boolean
+	local function add(requests, is_or)
+		for signal_key, count in pairs(requests) do
+			local keys = get_accepted_keys(self, signal_key)
+			local deficit = count
+			for _, key in pairs(keys) do
+				deficit = deficit - (has[key] or 0) - (inflow[key] or 0)
+			end
+			if
+				deficit > 0
+				and (is_or or not stock or not is_in_stock(self, keys, deficit, stock))
+			then
+				vector[signal_key] = (vector[signal_key] or 0) + deficit
+			end
 		end
 	end
-	for signal_key, count in pairs(self.requested_fluids or EMPTY) do
-		local inv_qty = (has[signal_key] or 0) + (inflow[signal_key] or 0)
-		local deficit = max(count - inv_qty, 0)
-		if deficit > 0 then
-			vector[signal_key] = (vector[signal_key] or 0) + deficit
-		end
-	end
+	add(self.requests or EMPTY, self.item_mode == "or")
+	add(self.requested_fluids or EMPTY, self.or_fluid_qty ~= nil)
 end
 
 ---Determine if this order either provides or request cargo with the given name.

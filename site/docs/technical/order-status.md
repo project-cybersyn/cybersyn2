@@ -10,6 +10,15 @@ The dispatch loop believes this order is filled and no further train dispatches 
 
 There is no provider within the same topology and networks that can provide the requested cargo at the proper thresholds.
 
+The **Unmatched** column of the manager's Inventory tab lists what these orders are missing. Cargo is left out when matching providers have enough stock to cover the deficit, even if it is still waiting for a threshold or for the rest of the order. This includes the stock of providers that can't send a train right now, for example because they reached their delivery limit or their combinator is not working. Each order is compared to the stock separately, so two orders competing for the same stock can both be left out.
+
+Requests that don't ask for a fixed quantity of each cargo are treated differently:
+
+- **OR** requests list every alternative that the station has less of than its signal asks for, regardless of the stock of providers.
+- **ALL** item requests are not listed, as they don't name any cargo.
+
+Orders with the **Dump** reservation type are left out of the column. To include them, disable **Hide dump requests in Unmatched** in the per-player mod settings.
+
 ## No vehicle
 
 A provider and requester were matched, but no non-busy vehicle could be found with appropriate capacity to carry the cargo.

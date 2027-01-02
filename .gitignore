@@ -6,3 +6,4 @@ node_modules/
 .luarc.json
 .emmyrc.json
 .vscode/settings.json
+/.idea/

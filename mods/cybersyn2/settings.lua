@@ -140,4 +140,11 @@ data:extend({
 		setting_type = "runtime-global",
 		default_value = true,
 	},
+	{
+		type = "bool-setting",
+		name = "cybersyn2-setting-hide-dump-unmatched",
+		order = "aa",
+		setting_type = "runtime-per-user",
+		default_value = true,
+	},
 })
