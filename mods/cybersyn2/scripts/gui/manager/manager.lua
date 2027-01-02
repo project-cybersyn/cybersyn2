@@ -21,7 +21,7 @@ local function noop() end
 
 local Tabs = relm.define(
 	"Manager.Tabs",
-	---@param props {player_state: Cybersyn.PlayerState, active_topology_id: integer?, set_active_topology_id: fun(id: integer?), cargo: SignalID?, set_cargo: fun(cargo: SignalID?), network: string?, set_network: fun(network: string?)}
+	---@param props {player_state: Cybersyn.PlayerState, player_index: integer, active_topology_id: integer?, set_active_topology_id: fun(id: integer?), cargo: SignalID?, set_cargo: fun(cargo: SignalID?), network: string?, set_network: fun(network: string?)}
 	function(props)
 		local active_topology_id, set_active_topology_id =
 			props.active_topology_id, props.set_active_topology_id
@@ -38,6 +38,7 @@ local Tabs = relm.define(
 					content = ultros.HiddenTabRemover({
 						generate_content = function()
 							return InventoryTab({
+								player_index = props.player_index,
 								active_topology_id = active_topology_id,
 								set_active_topology_id = set_active_topology_id,
 								cargo = cargo,
@@ -141,6 +142,7 @@ relm.define(
 			}, {
 				Tabs({
 					player_state = player_state,
+					player_index = player_index,
 					active_topology_id = active_topology_id,
 					set_active_topology_id = set_active_topology_id,
 					cargo = cargo,

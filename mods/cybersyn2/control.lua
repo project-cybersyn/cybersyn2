@@ -46,6 +46,7 @@ require("scripts.node.stop.layout.pattern")
 require("scripts.node.stop.allow")
 require("scripts.node.stop.capacity")
 require("scripts.node.gui")
+require("scripts.logistics.provider-stock") -- needs trainstop
 
 require("scripts.vehicle.base")
 require("scripts.vehicle.train.base")
