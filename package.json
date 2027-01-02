@@ -1,0 +1,13 @@
+{
+  "name": "cybersyn2",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "factorio-factr --tests-path ./tests"
+  },
+  "dependencies": {
+    "npm-run-all2": "^9.1.0",
+    "rimraf":"^6.1.6",
+    "factorio-factr": "^0.6.1"
+  }
+}
