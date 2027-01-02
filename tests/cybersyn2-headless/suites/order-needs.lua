@@ -383,10 +383,7 @@ function tests.deficits_count_shared_provider_stock_once()
 	local secondary = provider_on(1, 1, { ["iron-plate"] = 60 })
 	assert_counts(deficits(req, { primary, secondary }), {})
 	secondary.inventory = primary.inventory
-	assert_counts(
-		deficits(req, { primary, secondary }),
-		{ ["iron-plate"] = 100 }
-	)
+	assert_counts(deficits(req, { primary, secondary }), { ["iron-plate"] = 100 })
 end
 
 function tests.deficits_consider_quality_spread()
@@ -394,11 +391,8 @@ function tests.deficits_consider_quality_spread()
 		requests = { ["iron-plate"] = 100 },
 		networks = { ["signal-A"] = 1 },
 	})
-	local prov = provider_on(
-		1,
-		1,
-		{ ["iron-plate"] = 50, ["iron-plate|uncommon"] = 50 }
-	)
+	local prov =
+		provider_on(1, 1, { ["iron-plate"] = 50, ["iron-plate|uncommon"] = 50 })
 	assert_counts(deficits(req, { prov }), { ["iron-plate"] = 100 })
 	req.quality_spread = { normal = true, uncommon = true }
 	assert_counts(deficits(req, { prov }), {})
